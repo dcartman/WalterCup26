@@ -1,0 +1,64 @@
+/*
+  Localizable.strings
+  WalterCup26
+
+  Created by Daniel on 6/21/26.
+  Copyright © 2026 Daniel. All rights reserved.
+*/
+
+// MARK: - Settings View
+"settings_title" = "Settings";
+"settings_done" = "Done";
+"settings_prompt_customization" = "AI PROMPT CUSTOMIZATION";
+"settings_data_toggles" = "DATA SET TOGGLES";
+"settings_custom_data" = "CUSTOM DATA SETS";
+"settings_add_data_set" = "Add New Data Set";
+"settings_data_name" = "Data Set Name";
+"settings_data_prompt" = "Prompt Text";
+"settings_data_url" = "Data Source URL (optional)";
+"settings_add_button" = "Add Data Set";
+"settings_data_source" = "Source:";
+"settings_prompt_character_count" = "Characters: %d";
+"settings_reset_button" = "Reset";
+
+// MARK: - Prompt Section Titles
+"prompt_pre_game" = "Pre-Game Analysis Prompt";
+"prompt_in_game" = "In-Game Analysis Prompt";
+"prompt_post_game" = "Post-Game Analysis Prompt";
+
+// MARK: - Data Set Names
+"dataset_stats" = "Match Statistics";
+"dataset_history" = "Historical Context";
+"dataset_form" = "Recent Form";
+"dataset_roster" = "Squad Information";
+"dataset_rankings" = "FIFA Rankings";
+
+// MARK: - Footers
+"footer_data_sources" = "Enable data sources to include in AI analysis.";
+"footer_custom_data" = "Custom data sets will be included in AI analysis context.";
+
+// MARK: - Content View
+"content_matches" = "Matches";
+"content_standings" = "Standings";
+"content_filter_team" = "Team";
+"content_filter_group" = "Group";
+"content_filter_venue" = "Venue";
+"content_filter_clear" = "Clear";
+"content_refresh" = "Refresh";
+
+// MARK: - Match Detail View
+"match_detail_analysis" = "AI Analysis";
+"match_detail_timeline" = "Match Timeline";
+"match_detail_stats" = "Match Statistics";
+"match_detail_roster" = "Team Rosters";
+"match_detail_form" = "Recent Form";
+"match_detail_pick" = "AI Prediction";
+"match_detail_refresh" = "Refresh Data";
+
+// MARK: - Common
+"common_cancel" = "Cancel";
+"common_save" = "Save";
+"common_delete" = "Delete";
+"common_close" = "Close";
+"common_back" = "Back";
+"common_info" = "ⓘ";

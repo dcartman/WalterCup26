@@ -1,0 +1,8 @@
+1. Search function on the landing page, filters all days to show search results
+2. Jump to today button
+3. bracket view for the knockout rounds
+4. Ask the AI for information about the world cup/players/teams/history
+5. Pick your winners
+6. Who did better, you or the AI
+7. Compete with friends
+8. Customize the AI personality.
