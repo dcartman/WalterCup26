@@ -647,7 +647,7 @@ struct GameAnalysisService {
         for match: Match, summary: MatchSummary? = nil, phase: LiveSubPhase, rosterContext: String? = nil,
         formContext: String? = nil, lastFiveGamesContext: String? = nil
     ) async -> String? {
-        if shouldUseMLX() {
+        if resolvedModel() != .appleIntelligence {
             return await MLXAnalysisService.generateSubPhaseAnalysis(for: match, summary: summary, phase: phase, rosterContext: rosterContext, formContext: formContext, lastFiveGamesContext: lastFiveGamesContext)
         }
 
@@ -738,8 +738,8 @@ struct GameAnalysisService {
             if !formattedLastFive.isEmpty { lastFiveCtx = formattedLastFive }
         }
 
-        if shouldUseMLX() {
-            AppLog.info("AI", "using MLX for analysis (\(match.homeTeam) vs \(match.awayTeam))")
+        if resolvedModel() != .appleIntelligence {
+            AppLog.info("AI", "using \(resolvedModel().displayName) for analysis (\(match.homeTeam) vs \(match.awayTeam))")
             if let mlxAnalysis = await MLXAnalysisService.generateAnalysis(
                 for: match, summary: summary,
                 feedback: feedback,
@@ -842,12 +842,17 @@ struct GameAnalysisService {
 
     /// Check if MLX model should be used instead of Apple Intelligence.
     /// Returns true when: iOS < 26, user forced MLX in settings, or Apple Intelligence unavailable.
-    private static func shouldUseMLX() -> Bool {
-        guard #available(iOS 26.0, *) else { return true }
-        if SettingsManager.shared.load().useMLXModel { return true }
-        let model = SystemLanguageModel.default
-        guard case .available = model.availability else { return true }
-        return false
+    private static func resolvedModel() -> AIModel {
+        let settings = SettingsManager.shared.load()
+        switch settings.aiModel {
+        case .appleIntelligence:
+            guard #available(iOS 26.0, *) else { return .bonsai }
+            let model = SystemLanguageModel.default
+            guard case .available = model.availability else { return .bonsai }
+            return .appleIntelligence
+        case .bonsai, .miniCPM5:
+            return settings.aiModel
+        }
     }
 
     /// Return personality instruction string from settings.
@@ -927,7 +932,7 @@ struct GameAnalysisService {
     /// Create a persistent chat session with full match context as instructions.
     /// Session maintains conversation history internally across calls.
     static func buildChatSession(for match: Match, summary: MatchSummary?) -> LanguageModelSession? {
-        guard #available(iOS 26.0, *), !shouldUseMLX() else { return nil }
+        guard #available(iOS 26.0, *), resolvedModel() == .appleIntelligence else { return nil }
         let model = SystemLanguageModel.default
         let instructions = buildChatInstructions(for: match, summary: summary)
         return LanguageModelSession(model: model, tools: [WebSearchTool(), HistoricalDatabaseTool()], instructions: instructions)

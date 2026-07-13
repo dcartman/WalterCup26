@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+@preconcurrency import FoundationModels
 
 /// Unified settings view showing all options on one page.
 struct SettingsView: View {
@@ -29,24 +30,20 @@ struct SettingsView: View {
             Form {
                 // Section 0: AI Model Selection
                 Section {
-                    Toggle(isOn: Binding(
-                        get: { settings.useMLXModel },
+                    Picker("AI Model", selection: Binding(
+                        get: { settings.aiModel },
                         set: { newValue in
-                            settings.useMLXModel = newValue
+                            settings.aiModel = newValue
                             SettingsManager.shared.update(settings)
                         }
                     )) {
-                        HStack {
-                            Text("Use MLX Model")
-                                .font(.headline)
-                            Spacer()
-                            Text("MLX")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
+                        ForEach(availableModels) { model in
+                            Text(model.displayName).tag(model)
                         }
                     }
+                    .pickerStyle(.menu)
                 } footer: {
-                    Text("Force on-device MLX model instead of Apple Intelligence. Useful for testing or when Apple Intelligence gives poor results.")
+                    Text("Apple Intelligence uses system on-device LLM (iOS 26+). MLX models run via MLX framework. Fallback to Bonsai if Apple Intelligence unavailable.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -253,7 +250,32 @@ struct SettingsView: View {
                     }
                 }
             }
+            .onAppear {
+                // If Apple Intelligence became unavailable, fall back to Bonsai
+                if !appleIntelligenceAvailable && settings.aiModel == .appleIntelligence {
+                    settings.aiModel = .bonsai
+                    SettingsManager.shared.update(settings)
+                }
+            }
         }
+    }
+
+    // MARK: - Helpers
+
+    /// Models available on this device.
+    private var availableModels: [AIModel] {
+        var models = AIModel.allCases
+        if !appleIntelligenceAvailable {
+            models.removeAll { $0 == .appleIntelligence }
+        }
+        return models
+    }
+
+    /// Whether Apple Intelligence is available on this device.
+    private var appleIntelligenceAvailable: Bool {
+        guard #available(iOS 26.0, *) else { return false }
+        guard case .available = SystemLanguageModel.default.availability else { return false }
+        return true
     }
 
     private func characterCountForPrompt(_ key: String) -> Int {

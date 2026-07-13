@@ -22,8 +22,8 @@ struct SettingsModel: Codable {
     /// Each has a name and optional URL for data source.
     var customDataSets: [CustomDataSet]
 
-    /// Force MLX model even when Apple Intelligence is available.
-    var useMLXModel: Bool
+    /// Selected AI model for analysis and chat.
+    var aiModel: AIModel
 
     /// AI personality / tone.
     var personality: AIPersonality
@@ -39,8 +39,8 @@ struct SettingsModel: Codable {
         self.enabledDataSets = ["stats", "history", "schedule", "roster", "leaders", "odds", "news"]
         // No custom data sets initially
         self.customDataSets = []
-        // Use Apple Intelligence by default
-        self.useMLXModel = false
+        // Model selection — default Apple Intelligence when available
+        self.aiModel = .appleIntelligence
         // Personality
         self.personality = .snarky
         self.customPersonalityPrompt = "You are a helpful, objective football analyst."
@@ -84,6 +84,38 @@ enum AIPersonality: String, Codable, CaseIterable, Identifiable {
             return "" // Uses customPersonalityPrompt
         }
     }
+}
+
+/// Available AI backends for analysis and chat.
+enum AIModel: String, Codable, CaseIterable, Identifiable {
+    /// Apple Intelligence (SystemLanguageModel) — iOS 26.0+ required.
+    case appleIntelligence
+    /// MLX: Ternary-Bonsai-1.7B-mlx-2bit (~0.5 GB).
+    case bonsai
+    /// MLX: MiniCPM5-1B-4bit (~0.6 GB).
+    case miniCPM5
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .appleIntelligence: return "Apple Intelligence"
+        case .bonsai:           return "Bonsai 1.7B (MLX)"
+        case .miniCPM5:         return "MiniCPM5-1B (MLX)"
+        }
+    }
+
+    /// Hugging Face model ID. nil for Apple Intelligence.
+    var mlxModelID: String? {
+        switch self {
+        case .appleIntelligence: return nil
+        case .bonsai:           return "prism-ml/Ternary-Bonsai-1.7B-mlx-2bit"
+        case .miniCPM5:         return "mlx-community/MiniCPM5-1B-4bit"
+        }
+    }
+
+    /// Whether this model requires MLX inference.
+    var usesMLX: Bool { mlxModelID != nil }
 }
 
 /// Represents a custom data set added by the user.

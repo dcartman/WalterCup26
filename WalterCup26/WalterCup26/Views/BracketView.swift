@@ -1,122 +1,72 @@
 import SwiftUI
 
-// MARK: - Bracket View
+// MARK: - Bracket View (Paged Rounds)
 
 struct BracketView: View {
     let rounds: [BracketRound]
     let viewModel: WorldCupViewModel
-    @State private var selectedGameId: String?
+    @State private var selectedRound: Int = BracketStageType.roundOf32.rawValue
+
+    /// Rounds sorted R32 → R16 → QF → SF → 3rd → Final.
+    private var sortedRounds: [BracketRound] {
+        rounds.sorted { $0.order > $1.order } // order 5=first, 0=last → reversed = chronological
+    }
 
     var body: some View {
-        // Show rounds from R32 (early) to Final (late) — rounds come sorted final-first,
-        // so reverse for chronological top-to-bottom scroll.
-        let displayRounds = rounds.reversed()
-        ScrollView {
-            LazyVStack(spacing: 16) {
-                ForEach(Array(displayRounds.enumerated()), id: \.element.id) { idx, round in
-                    BracketRoundSection(
-                        round: round,
-                        isLast: idx == displayRounds.count - 1,
-                        viewModel: viewModel,
-                        selectedGameId: $selectedGameId
-                    )
-                }
+        TabView(selection: $selectedRound) {
+            ForEach(sortedRounds) { round in
+                BracketRoundPage(
+                    round: round,
+                    isLast: round.id == BracketStageType.final.rawValue,
+                    viewModel: viewModel
+                )
+                .tag(round.id)
             }
-            .padding(.vertical, 12)
         }
+        .tabViewStyle(.page)
+        .indexViewStyle(.page(backgroundDisplayMode: .always))
         .background(Color(.systemGroupedBackground))
     }
 }
 
-// MARK: - Bracket Round Section
+// MARK: - Single Round Page
 
-struct BracketRoundSection: View {
+struct BracketRoundPage: View {
     let round: BracketRound
     let isLast: Bool
     let viewModel: WorldCupViewModel
-    @Binding var selectedGameId: String?
+    @State private var selectedGameId: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Round header
-            HStack {
+        ScrollView {
+            VStack(spacing: 12) {
+                // Round header
                 Text(round.name.uppercased())
-                    .font(.caption.weight(.bold))
-                    .foregroundColor(.secondary)
-                    .tracking(1.2)
-                Spacer()
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 6)
+                    .font(.title2.weight(.bold))
+                    .foregroundColor(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
 
-            // Matches
-            VStack(spacing: 8) {
-                ForEach(Array(round.matches.enumerated()), id: \.element.id) { idx, match in
-                    NavigationLink(
-                        destination: {
-                            MatchDetailView(game: match.match, viewModel: viewModel)
-                        },
-                        label: {
-                            BracketMatchRow(match: match, advancementStatus: viewModel.advancementStatus, teamGroupFinish: viewModel.teamGroupFinish)
-                        }
-                    )
-                    .buttonStyle(.plain)
-
-                    // Connector to next round (between pairs)
-                    if !isLast && idx % 2 == 1 && idx + 1 < round.matches.count {
-                        connectorLine
+                // Match cards
+                VStack(spacing: 8) {
+                    ForEach(Array(round.matches.enumerated()), id: \.element.id) { idx, match in
+                        NavigationLink(
+                            destination: {
+                                MatchDetailView(game: match.match, viewModel: viewModel)
+                            },
+                            label: {
+                                BracketMatchRow(match: match, advancementStatus: viewModel.advancementStatus, teamGroupFinish: viewModel.teamGroupFinish)
+                            }
+                        )
+                        .buttonStyle(.plain)
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 40) // space above page dots
             }
-            .padding(.horizontal, 12)
-
-            // Vertical connector from this round to next
-            if !isLast && !round.matches.isEmpty {
-                roundConnector(matchCount: round.matches.count)
-            }
+            .padding(.vertical, 12)
         }
-    }
-
-    /// Thin vertical connector line after each round (except last).
-    private func roundConnector(matchCount: Int) -> some View {
-        VStack(spacing: 0) {
-            // Horizontal merge line
-            if matchCount >= 2 {
-                HStack(spacing: 0) {
-                    // Left half
-                    Rectangle()
-                        .fill(Color.secondary.opacity(0.3))
-                        .frame(height: 2)
-                        .frame(maxWidth: .infinity)
-                        .padding(.leading, 40)
-                    // Center gap
-                    Spacer()
-                        .frame(width: 80)
-                    // Right half
-                    Rectangle()
-                        .fill(Color.secondary.opacity(0.3))
-                        .frame(height: 2)
-                        .frame(maxWidth: .infinity)
-                        .padding(.trailing, 40)
-                }
-                .frame(height: 2)
-            }
-
-            // Vertical line down
-            Rectangle()
-                .fill(Color.secondary.opacity(0.3))
-                .frame(width: 2)
-                .frame(height: 12)
-        }
-    }
-
-
-
-    /// Visual connector between two sibling matches that converge into the next round.
-    private var connectorLine: some View {
-        Rectangle()
-            .fill(Color.secondary.opacity(0.2))
-            .frame(width: 2, height: 8)
     }
 }
 
@@ -180,9 +130,9 @@ struct BracketMatchRow: View {
                     .lineLimit(1)
                     .frame(minWidth: 32, alignment: .leading)
             }
-            
+
             Spacer()
-            
+
             // Match score
             if let score = entry.score {
                 Text(score)
@@ -233,12 +183,12 @@ struct BracketMatchRow: View {
 
 // MARK: - Preview
 
-// swiftlint:disable line_length
 #Preview {
+    // swiftlint:disable line_length
     let json = """
     {"id":"1","date":"2026-06-28T19:00Z","name":"Canada at South Africa","shortName":"CAN @ RSA","season":{"year":2026,"type":13801,"slug":"round-of-32"},"competitions":[{"id":"1","date":"2026-06-28T19:00Z","status":{"type":{"id":"1","name":"STATUS_SCHEDULED","state":"pre","completed":false,"description":"Scheduled","detail":"Scheduled","shortDetail":"Scheduled"}},"venue":{"id":"7","fullName":"MetLife Stadium","address":{"city":"East Rutherford","country":"USA"}},"competitors":[{"id":"1","homeAway":"home","winner":false,"score":"","team":{"id":"1","abbreviation":"CAN","displayName":"Canada","name":"Canada","location":"Canada"}},{"id":"2","homeAway":"away","winner":false,"score":"","team":{"id":"2","abbreviation":"RSA","displayName":"South Africa","name":"South Africa","location":"South Africa"}}]}]}
     """
-// swiftlint:enable line_length
+    // swiftlint:enable line_length
     let data = json.data(using: .utf8) ?? Data()
     let previewMatch = Match(
         id: 1,

@@ -15,10 +15,11 @@ import Tokenizers
 /// Web search tool available to the model via MLXLMCommon tool dispatch.
 struct MLXAnalysisService {
 
-    private static let modelID = "prism-ml/Ternary-Bonsai-1.7B-mlx-2bit"
-
     /// Thread-safe cache for model container.
     private static let modelLock = OSAllocatedUnfairLock(initialState: Optional<ModelContainer>.none)
+
+    /// Track which model ID is cached (for cache invalidation on switch).
+    private static var cachedModelID: String?
 
     private static var cachedContainer: ModelContainer? {
         get { modelLock.withLock { $0 } }
@@ -301,7 +302,18 @@ struct MLXAnalysisService {
     }
 
     /// Download + load model. Returns nil on any error.
+    /// Model ID read from SettingsManager (AIModel selection).
+    /// Invalidates cached container if model selection changed.
     private static func loadModel() async -> ModelContainer? {
+        let modelID = SettingsManager.shared.load().aiModel.mlxModelID ?? "prism-ml/Ternary-Bonsai-1.7B-mlx-2bit"
+
+        // Invalidate cache if model changed
+        if cachedModelID != nil, cachedModelID != modelID {
+            AppLog.info("MLX", "model switched from \(cachedModelID ?? "nil") to \(modelID), clearing cache")
+            cachedContainer = nil
+            cachedModelID = nil
+        }
+
         let maxAttempts = 3
         for attempt in 1...maxAttempts {
             AppLog.info("MLX", "loading model \(modelID)... attempt \(attempt)/\(maxAttempts)")
@@ -316,6 +328,7 @@ struct MLXAnalysisService {
                     }
                 }
                 AppLog.info("MLX", "model loaded successfully")
+                cachedModelID = modelID
                 return loaded
             } catch {
                 let ns = error as NSError
