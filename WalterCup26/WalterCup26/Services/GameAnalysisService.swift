@@ -755,7 +755,8 @@ struct GameAnalysisService {
                 // Phase 2: pick from analysis
                 let pickText = pickPrompt(analysis: mlxAnalysis, homeTeam: match.homeTeam, awayTeam: match.awayTeam, previousPick: previousPick)
                 if let mlxPick = await MLXAnalysisService.generatePick(prompt: pickText) {
-                    let winner = [match.homeTeam, match.awayTeam].first { $0 == mlxPick }
+                    let cleaned = AnalysisTextParser.parse(mlxPick).response
+                    let winner = [match.homeTeam, match.awayTeam].first { $0 == cleaned }
                     if winner != nil {
                         AppLog.info("AI", "MLX predicted winner: \(winner ?? "?")")
                         return AnalysisResult(text: mlxAnalysis, aiPredictedWinner: winner)

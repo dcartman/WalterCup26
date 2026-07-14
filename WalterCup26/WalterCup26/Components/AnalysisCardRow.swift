@@ -3,8 +3,16 @@ import SwiftUI
 // MARK: - Analysis Card Row
 
 /// Renders a single AI analysis entry in the match timeline — phase label + text block.
+/// If the response contains a `<think>...</think>` block (MiniCPM5 reasoning model),
+/// it's shown in a collapsible section.
 struct AnalysisCardRow: View {
     let event: UnifiedMatchEvent
+    @State private var showThinking = false
+
+    /// Parsed thinking and response from the AI text.
+    private var parsed: (thinking: String?, response: String) {
+        AnalysisTextParser.parse(event.description ?? "")
+    }
 
     // MARK: - Body
 
@@ -16,8 +24,31 @@ struct AnalysisCardRow: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 header
-                if let desc = event.description {
-                    Text(desc)
+                if let think = parsed.thinking {
+                    DisclosureGroup(
+                        isExpanded: $showThinking,
+                        content: {
+                            Text(think)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .padding(8)
+                                .background(Color(.systemGray6))
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                        },
+                        label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "brain")
+                                    .font(.caption)
+                                Text("Thinking")
+                                    .font(.caption.weight(.medium))
+                            }
+                            .foregroundColor(.secondary)
+                        }
+                    )
+                    .padding(.vertical, 2)
+                }
+                if !parsed.response.isEmpty {
+                    Text(parsed.response)
                         .font(.subheadline)
                         .foregroundColor(.primary)
                 }

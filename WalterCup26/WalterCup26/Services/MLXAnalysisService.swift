@@ -156,17 +156,9 @@ struct MLXAnalysisService {
             settings: SettingsManager.shared.load())
 
         // 1. Get or load model
-        let container: ModelContainer
-        if let existing = cachedContainer {
-            container = existing
-            AppLog.debug("MLX", "using cached model container")
-        } else {
-            guard let loaded = await loadModel() else {
-                AppLog.error("MLX", "model load failed")
-                return nil
-            }
-            cachedContainer = loaded
-            container = loaded
+        guard let container = await getOrLoadModel() else {
+            AppLog.error("MLX", "model load failed")
+            return nil
         }
 
         configureCacheLimit()
@@ -217,16 +209,9 @@ struct MLXAnalysisService {
     /// Generate a winner pick from a short prompt (Phase 2).
     /// Returns the raw response text — caller validates it matches a team name.
     static func generatePick(prompt: String) async -> String? {
-        let container: ModelContainer
-        if let existing = cachedContainer {
-            container = existing
-        } else {
-            guard let loaded = await loadModel() else {
-                AppLog.error("MLX", "model load failed for pick")
-                return nil
-            }
-            cachedContainer = loaded
-            container = loaded
+        guard let container = await getOrLoadModel() else {
+            AppLog.error("MLX", "model load failed for pick")
+            return nil
         }
 
         configureCacheLimit()
@@ -256,16 +241,9 @@ struct MLXAnalysisService {
 
     /// Generate analysis for a specific live sub-phase.
     static func generateSubPhaseAnalysis(for match: Match, summary: MatchSummary? = nil, phase: LiveSubPhase, rosterContext: String? = nil, formContext: String? = nil, lastFiveGamesContext: String? = nil) async -> String? {
-        let container: ModelContainer
-        if let existing = cachedContainer {
-            container = existing
-        } else {
-            guard let loaded = await loadModel() else {
-                AppLog.error("MLX", "model load failed for sub-phase")
-                return nil
-            }
-            cachedContainer = loaded
-            container = loaded
+        guard let container = await getOrLoadModel() else {
+            AppLog.error("MLX", "model load failed for sub-phase")
+            return nil
         }
 
         configureCacheLimit()
@@ -301,18 +279,32 @@ struct MLXAnalysisService {
         return result
     }
 
-    /// Download + load model. Returns nil on any error.
-    /// Model ID read from SettingsManager (AIModel selection).
-    /// Invalidates cached container if model selection changed.
-    private static func loadModel() async -> ModelContainer? {
+    /// Check if user switched models in settings. If so, clear cached container.
+    private static func checkModelCache() {
         let modelID = SettingsManager.shared.load().aiModel.mlxModelID ?? "prism-ml/Ternary-Bonsai-1.7B-mlx-2bit"
-
-        // Invalidate cache if model changed
-        if cachedModelID != nil, cachedModelID != modelID {
-            AppLog.info("MLX", "model switched from \(cachedModelID ?? "nil") to \(modelID), clearing cache")
+        if let cached = cachedModelID, cached != modelID {
+            AppLog.info("MLX", "model switched: \(cached) \u{2192} \(modelID), clearing cache")
             cachedContainer = nil
             cachedModelID = nil
         }
+    }
+
+    /// Get or load model container. Invalidates cache if user switched models in settings.
+    /// Returns nil on load failure.
+    private static func getOrLoadModel() async -> ModelContainer? {
+        checkModelCache()
+        if let existing = cachedContainer {
+            return existing
+        }
+        guard let loaded = await loadModel() else { return nil }
+        cachedContainer = loaded
+        cachedModelID = SettingsManager.shared.load().aiModel.mlxModelID
+        return loaded
+    }
+
+    /// Download + load model. Returns nil on any error.
+    private static func loadModel() async -> ModelContainer? {
+        let modelID = SettingsManager.shared.load().aiModel.mlxModelID ?? "prism-ml/Ternary-Bonsai-1.7B-mlx-2bit"
 
         let maxAttempts = 3
         for attempt in 1...maxAttempts {
@@ -328,7 +320,6 @@ struct MLXAnalysisService {
                     }
                 }
                 AppLog.info("MLX", "model loaded successfully")
-                cachedModelID = modelID
                 return loaded
             } catch {
                 let ns = error as NSError
@@ -355,18 +346,9 @@ struct MLXAnalysisService {
     /// Generate a chat response (MLX fallback — returns nil for now).
     /// Generate chat response via MLX model fallback.
     static func generateChatResponse(context: String, conversation: String) async -> String? {
-        // 1. Get or load model
-        let container: ModelContainer
-        if let existing = cachedContainer {
-            container = existing
-            AppLog.debug("MLX", "using cached model for chat response")
-        } else {
-            guard let loaded = await loadModel() else {
-                AppLog.error("MLX", "model load failed for chat")
-                return nil
-            }
-            cachedContainer = loaded
-            container = loaded
+        guard let container = await getOrLoadModel() else {
+            AppLog.error("MLX", "model load failed for chat")
+            return nil
         }
 
         configureCacheLimit()

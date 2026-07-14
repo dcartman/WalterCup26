@@ -9,8 +9,14 @@ struct ChatBubbleRow: View {
     let event: UnifiedMatchEvent
 
     @State private var isExpanded = false
+    @State private var showThinking = false
 
     private var isUser: Bool { event.source == .chatMessage }
+
+    /// Parsed thinking and response from the AI text.
+    private var parsed: (thinking: String?, response: String) {
+        AnalysisTextParser.parse(event.description ?? "")
+    }
 
     // MARK: - Body
 
@@ -33,7 +39,33 @@ struct ChatBubbleRow: View {
     private var bubbleContent: some View {
         if let text = event.description {
             VStack(alignment: isUser ? .trailing : .leading, spacing: 4) {
-                Text(text)
+                // Thinking block (AI messages only)
+                if !isUser, let think = parsed.thinking {
+                    DisclosureGroup(
+                        isExpanded: $showThinking,
+                        content: {
+                            Text(think)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .padding(8)
+                                .background(Color(.systemGray6))
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                        },
+                        label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "brain")
+                                    .font(.caption)
+                                Text("Thinking")
+                                    .font(.caption.weight(.medium))
+                            }
+                            .foregroundColor(.secondary)
+                        }
+                    )
+                    .padding(.vertical, 2)
+                }
+
+                // Response text
+                Text(parsed.response.isEmpty ? text : parsed.response)
                     .font(.subheadline)
                     .foregroundColor(isUser ? .white : .primary)
                     .lineLimit(isUser ? nil : (isExpanded ? nil : 6))
